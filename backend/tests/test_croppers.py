@@ -11,11 +11,11 @@ import os
 TEST_IMAGE_DIR = os.path.join(os.path.dirname(__file__), "images")
 
 @pytest.mark.parametrize("cropper_cls, image_file", [
-    (CNNCropper, "cnn.png"),
-    (NYTimesCropper, "nytimes.png"),
-    (FoxNewsCropper, "fox.png"),
-    (USATodayCropper, "usatoday.png"),
-    (WaPostCropper, "wapo.png"),
+    (CNNCropper, "cnn.jpg"),
+    (NYTimesCropper, "nytimes.jpg"),
+    (FoxNewsCropper, "fox.jpg"),
+    (USATodayCropper, "usatoday.jpg"),
+    (WaPostCropper, "wapo.jpg"),
 ])
 def test_crop_and_validate(cropper_cls, image_file):
     image_path = os.path.join(TEST_IMAGE_DIR, image_file)

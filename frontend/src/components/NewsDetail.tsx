@@ -103,6 +103,7 @@ const NewsDetail: React.FC<NewsDetailProps> = ({
               src={snapshot.fullImageUrl} 
               alt={`${source.name} full homepage`}
               className="w-full rounded-lg border border-gray-200"
+              // Screenshot full images are always .jpg (image/jpeg)
             />
           </div>
         </div>

@@ -73,7 +73,7 @@ async def test_e2e_pipeline(params):
     if not m:
         raise ValueError(f"Could not extract timestamp from Wayback URL: {wayback_url}")
     dt_str = m.group(1)[:12]  # Use YYYYMMDDHHMM
-    s3_key = f"test/e2e/{source}_{dt_str}.png"
+    s3_key = f"test/e2e/{source}_{dt_str}.jpg"
     s3 = S3Service()
 
     # Cleanup before
@@ -97,11 +97,11 @@ async def test_e2e_pipeline(params):
     else:
         raise RuntimeError(f"Cropper for {source} does not have a crop() method")
     output_bytes = BytesIO()
-    cropped.save(output_bytes, format="PNG")
+    cropped.save(output_bytes, format="JPEG", quality=95)
     output_bytes.seek(0)
 
     # 3. Upload to S3
-    s3.upload_bytes(output_bytes.getvalue(), s3_key, content_type="image/png")
+    s3.upload_bytes(output_bytes.getvalue(), s3_key, content_type="image/jpeg")
     files = s3.list_files("test/e2e/")
     assert s3_key in files
     uploaded_s3_keys.append(s3_key)
@@ -131,7 +131,7 @@ async def test_e2e_pipeline(params):
         headlines=[Headline(text=h["headline"], type="main", position=i+1) for i, h in enumerate(headlines)],
         screenshot=Screenshot(
             url=s3_key,
-            format="png",
+            format="jpeg",
             size=output_bytes.getbuffer().nbytes,
             dimensions={"width": cropped.width, "height": cropped.height},
             wayback_url=wayback_url

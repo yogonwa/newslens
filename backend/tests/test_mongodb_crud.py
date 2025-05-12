@@ -21,8 +21,8 @@ def make_test_doc():
             Headline(text="Test headline", type="main", position=1)
         ],
         screenshot=Screenshot(
-            url="test/url.png",
-            format="png",
+            url="test/url.jpg",
+            format="jpeg",
             size=12345,
             dimensions={"width": 1920, "height": 1080},
             wayback_url="https://web.archive.org/web/20250101000000/https://www.cnn.com/"
@@ -49,11 +49,11 @@ def test_crud_headline_document():
     # Retrieve
     found = db_ops.headlines.find_one({"_id": inserted_id})
     assert found is not None
-    assert found["screenshot"]["url"] == "test/url.png"
+    assert found["screenshot"]["url"] == "test/url.jpg"
     # Update
-    db_ops.update_headline(inserted_id, {"screenshot.url": "test/updated.png"})
+    db_ops.update_headline(inserted_id, {"screenshot.url": "test/updated.jpg"})
     updated = db_ops.headlines.find_one({"_id": inserted_id})
-    assert updated["screenshot"]["url"] == "test/updated.png"
+    assert updated["screenshot"]["url"] == "test/updated.jpg"
     # Delete
     deleted = db_ops.delete_headline(inserted_id)
     assert deleted

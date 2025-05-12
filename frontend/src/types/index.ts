@@ -17,7 +17,7 @@ export interface Headline {
 
 export interface Screenshot {
   url: string;
-  format: string;
+  format: string; // Always 'jpeg' (.jpg, image/jpeg) for screenshots
   size: number;
   dimensions: {
     width: number;
@@ -76,8 +76,8 @@ export interface NewsSnapshot {
   id: string;
   short_id: string;
   timestamp: string;
-  thumbnailUrl: string;
-  fullImageUrl: string;
+  thumbnailUrl: string; // Always .jpg (image/jpeg) for screenshots
+  fullImageUrl: string; // Always .jpg (image/jpeg) for screenshots
   mainHeadline: string;
   subHeadlines: string[];
   sentiment: {

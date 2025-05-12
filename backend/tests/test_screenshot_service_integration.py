@@ -23,7 +23,7 @@ async def test_capture_real_page(source, url):
         image_bytesio = await service.capture(url)
         assert image_bytesio is not None
         # Save the screenshot for visual inspection
-        filename = f"test_fullsize_screenshot_{source}.png"
+        filename = f"test_fullsize_screenshot_{source}.jpg"
         with open(filename, "wb") as f:
             f.write(image_bytesio.read())
         image_bytesio.seek(0)  # Reset for any further use

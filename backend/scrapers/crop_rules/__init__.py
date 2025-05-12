@@ -68,7 +68,7 @@ class CropperBase(ABC):
     Shared base functionality for all croppers
     
     This class enforces standard width and provides common utilities.
-    All news sources use a 3000px target width for consistency.
+    All news sources use a 3000px target width for consistency. Output format is now JPEG (quality=95).
     """
     
     def __init__(self, source_key: str):

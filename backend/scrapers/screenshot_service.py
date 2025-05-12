@@ -88,7 +88,7 @@ class ScreenshotService:
             await page.goto(url, wait_until='domcontentloaded')
             await page.wait_for_selector('body')
             # Capture screenshot
-            screenshot_bytes = await page.screenshot(full_page=True, type='png')
+            screenshot_bytes = await page.screenshot(full_page=True, type='jpeg', quality=95)
             html = await page.content() if return_html else None
             # Log success with metrics
             end_time = datetime.utcnow()

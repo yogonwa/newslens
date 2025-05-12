@@ -166,10 +166,10 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
     s3_url = None
     if not dry_run and s3:
         output_bytes = BytesIO()
-        cropped_img.save(output_bytes, format="PNG")
+        cropped_img.save(output_bytes, format="JPEG", quality=95)
         output_bytes.seek(0)
         try:
-            s3_url = s3.upload_bytes(output_bytes.getvalue(), f"{source['id']}_{display_dt_et.strftime('%Y%m%d%H%M')}.png", content_type="image/png")
+            s3_url = s3.upload_bytes(output_bytes.getvalue(), f"{source['id']}_{display_dt_et.strftime('%Y%m%d%H%M')}.jpg", content_type="image/jpeg")
             logger.info("Image uploaded to S3", extra={**context, "stage": "upload", "status": "success", "s3_url": s3_url})
         except Exception as e:
             logger.error(f"S3 upload failed: {e}", extra={**context, "stage": "upload", "status": "error", "error_message": str(e)})
@@ -191,7 +191,7 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
             # Build Screenshot object
             screenshot_obj = Screenshot(
                 url=s3_url or "",
-                format="png",
+                format="jpeg",
                 size=output_bytes.getbuffer().nbytes if not dry_run and s3 else 0,
                 dimensions={"width": cropped_img.width, "height": cropped_img.height},
                 wayback_url=snapshot['wayback_url']

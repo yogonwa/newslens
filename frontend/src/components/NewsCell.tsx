@@ -37,6 +37,7 @@ const NewsCell: React.FC<NewsCellProps> = ({ snapshot, source, onClick }) => {
         alt="News homepage"
         className="w-full h-full object-cover transition-opacity duration-300"
         style={{ opacity: isHovered ? 0.3 : 1 }}
+        // Screenshot thumbnails are always .jpg (image/jpeg)
       />
       
       {/* Hover overlay with headline */}

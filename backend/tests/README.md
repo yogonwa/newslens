@@ -39,19 +39,19 @@ This directory contains unit, integration, and end-to-end tests for the backend 
   PYTHONPATH=. python scripts/archived/test_modern_croppers.py
   ```
 - **Outputs:**
-  - `temp/{source}_modern.png` (full screenshot)
-  - `temp/{source}_modern_cropped.png` (cropped image)
+  - `temp/{source}_modern.jpg` (full screenshot)
+  - `temp/{source}_modern_cropped.jpg` (cropped image)
 
 ## S3 Pre-signed URL Utility
 
 - **Script:** `scripts/generate_presigned_url.py`
-- **Description:** Generates pre-signed S3 URLs for the latest test/e2e PNGs for browser-based visual inspection. Useful for sharing or reviewing outputs stored in S3.
+- **Description:** Generates pre-signed S3 URLs for the latest test/e2e JPEGs for browser-based visual inspection. Useful for sharing or reviewing outputs stored in S3.
 - **Run with:**
   ```bash
   python scripts/generate_presigned_url.py
   ```
 - **Outputs:**
-  - Prints pre-signed URLs for all 5 test/e2e PNGs to the console (valid for 1 hour by default).
+  - Prints pre-signed URLs for all 5 test/e2e JPEGs to the console (valid for 1 hour by default).
 
 ## Headline Extraction Inspection Script
 

@@ -1,10 +1,10 @@
 import os
 from backend.services.s3_service import S3Service
 
-# Path to the test image (assume it's saved as 'wapo_test.png' in the tests directory)
-IMAGE_PATH = os.path.join(os.path.dirname(__file__), 'wapo_test.png')
-S3_KEY = 'test/wapo_test.png'
-CONTENT_TYPE = 'image/png'
+# Path to the test image (assume it's saved as 'wapo_test.jpg' in the tests directory)
+IMAGE_PATH = os.path.join(os.path.dirname(__file__), 'wapo_test.jpg')
+S3_KEY = 'test/wapo_test.jpg'
+CONTENT_TYPE = 'image/jpeg'
 
 def main():
     s3_service = S3Service()
