@@ -25,9 +25,12 @@ node_modules/
 
 # Ignore all PNG images in backend/tests
 backend/tests/*.png
-
+backend/tests/*.jpg
+backend/tests/images/*.png
+backend/tests/images/*.jpg
 # Ignore all files in backend/tests/images
 backend/tests/images/
+backend/tests/crop_outputs/
 
 # Do not ignore scripts and metadata
 !backend/tests/snapshot_metadata.json
@@ -43,7 +46,9 @@ backend/tests/fixtures/wapo_sample.html
 # Ignore test screenshots
 test_fullsize_screenshot.png
 
+
 # New additions
 screenshot_integration.log
 test_fullsize_screenshot_*.png
+test_fullsize_screenshot_*.jpg
 

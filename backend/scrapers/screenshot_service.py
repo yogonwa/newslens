@@ -12,6 +12,8 @@ import os
 from typing import Optional, Dict
 from io import BytesIO
 from playwright.async_api import async_playwright, Browser, Page
+from urllib.parse import urlparse
+from backend.scrapers.strip_utils import strip_noise_elements
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -87,6 +89,12 @@ class ScreenshotService:
             # Navigate and wait for basic content
             await page.goto(url, wait_until='domcontentloaded')
             await page.wait_for_selector('body')
+            # Strip noisy DOM elements before screenshot
+            try:
+                domain = urlparse(url).hostname.replace("www.", "") if urlparse(url).hostname else ""
+                await strip_noise_elements(page, domain)
+            except Exception as e:
+                logger.warning(f"DOM cleanup failed for {url}: {e}")
             # Capture screenshot
             screenshot_bytes = await page.screenshot(full_page=True, type='jpeg', quality=95)
             html = await page.content() if return_html else None
