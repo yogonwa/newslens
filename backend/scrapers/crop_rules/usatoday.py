@@ -25,7 +25,7 @@ class USATodayCropper(MultiRegionCropper):
         super().__init__(source_key="usatoday.com")
         
         # Original measurements
-        self.top_skip = 130
+        self.top_skip = 0
         self.nav_height = 157
         self.ad_height = 575
         self.body_start = self.top_skip + self.nav_height + self.ad_height
