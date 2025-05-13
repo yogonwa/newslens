@@ -83,7 +83,12 @@ async def test_e2e_pipeline(params):
     # 1. Capture screenshot
     service = ScreenshotService()
     await service._init_browser()
-    image_bytesio = await service.capture(wayback_url)
+    # For foxnews, get banner_present from capture
+    if source == "foxnews":
+        image_bytesio, banner_present = await service.capture(wayback_url, return_banner=True)
+    else:
+        image_bytesio = await service.capture(wayback_url)
+        banner_present = None
     assert image_bytesio is not None
     image_bytesio.seek(0)
 
@@ -91,11 +96,11 @@ async def test_e2e_pipeline(params):
     from PIL import Image
     image = Image.open(image_bytesio)
     cropper = get_cropper(source)
-    # Support both BaseCropper and MultiRegionCropper
-    if hasattr(cropper, "crop"):
-        cropped, crop_metadata = cropper.crop(image)
+    # For foxnews, pass banner_present to cropper
+    if source == "foxnews":
+        cropped, crop_metadata = cropper.crop(image, banner_present=banner_present)
     else:
-        raise RuntimeError(f"Cropper for {source} does not have a crop() method")
+        cropped, crop_metadata = cropper.crop(image)
     output_bytes = BytesIO()
     cropped.save(output_bytes, format="JPEG", quality=95)
     output_bytes.seek(0)

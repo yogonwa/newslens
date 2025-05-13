@@ -7,8 +7,12 @@ from backend.scrapers.crop_rules.usatoday import USATodayCropper
 from backend.scrapers.crop_rules.wapo import WaPostCropper
 from backend.scrapers.crop_rules import CropMetadata
 import os
-
-TEST_IMAGE_DIR = os.path.join(os.path.dirname(__file__), "images")
+## Cropper logic and visual output integration test (uses real images, 
+# outputs cropped images for inspection)
+# Use parent directory for images and crop_outputs
+TEST_IMAGE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "images"))
+CROP_OUTPUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "crop_outputs"))
+os.makedirs(CROP_OUTPUT_DIR, exist_ok=True)
 
 @pytest.mark.parametrize("cropper_cls, image_file", [
     (CNNCropper, "cnn.jpg"),
@@ -28,9 +32,7 @@ def test_crop_and_validate(cropper_cls, image_file):
     assert cropper.validate_crop(cropped, metadata)
 
     # Save output for visual inspection
-    output_dir = os.path.join(os.path.dirname(__file__), "crop_outputs")
-    os.makedirs(output_dir, exist_ok=True)
-    output_path = os.path.join(output_dir, f"{cropper_cls.__name__}_{image_file}")
+    output_path = os.path.join(CROP_OUTPUT_DIR, f"{cropper_cls.__name__}_{image_file}")
     cropped.save(output_path)
 
 
