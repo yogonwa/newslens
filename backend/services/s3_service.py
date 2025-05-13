@@ -108,4 +108,34 @@ class S3Service:
             return deleted
         except ClientError as e:
             self.logger.error(f"Failed to delete files with prefix '{prefix}': {e}")
+            raise
+
+    def list_files_with_metadata(self, prefix: str = "", suffix: str = None) -> List[dict]:
+        """
+        List files in S3 under a given prefix, returning key and metadata (e.g., LastModified).
+        Optionally filter by suffix (e.g., only .jpg files).
+        Returns:
+            List[dict]: Each dict contains:
+                - 'Key': str, the S3 object key
+                - 'LastModified': datetime, the last modified timestamp (UTC)
+        Example:
+            s3 = S3Service()
+            files = s3.list_files_with_metadata(prefix="test/e2e/", suffix=".jpg")
+            # Filter for files in the last hour:
+            from datetime import datetime, timezone, timedelta
+            now = datetime.now(timezone.utc)
+            recent = [f for f in files if (now - f['LastModified']) < timedelta(hours=1)]
+        """
+        try:
+            paginator = self.s3_client.get_paginator('list_objects_v2')
+            page_iterator = paginator.paginate(Bucket=self.bucket_name, Prefix=prefix)
+            files = []
+            for page in page_iterator:
+                for obj in page.get('Contents', []):
+                    if suffix and not obj['Key'].endswith(suffix):
+                        continue
+                    files.append({'Key': obj['Key'], 'LastModified': obj['LastModified']})
+            return files
+        except ClientError as e:
+            self.logger.error(f"Failed to list files with metadata for prefix '{prefix}': {e}")
             raise 
