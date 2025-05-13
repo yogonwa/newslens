@@ -19,6 +19,17 @@ from backend.scrapers.strip_utils import strip_noise_elements
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
+# Add at the top, after imports
+WAIT_SELECTORS = {
+    "foxnews.com": [
+        ".ad-container[class*='desktop'] .ad",
+        ".ad-container.desktop .ad",
+        ".ad-container.desktop-sm .ad",
+        ".ad-container.desktop",
+        ".ad.gam",
+    ]
+}
+
 class ScreenshotService:
     """Service for capturing screenshots using Playwright"""
     
@@ -59,15 +70,17 @@ class ScreenshotService:
                 "timestamp": datetime.utcnow().isoformat()
             })
             
-    async def capture(self, url: str, return_html: bool = False) -> Optional[BytesIO]:
+    async def capture(self, url: str, return_html: bool = False, return_banner: bool = False) -> Optional[BytesIO]:
         """
         Capture a full-page screenshot of the given URL
-        Optionally also return the HTML content.
+        Optionally also return the HTML content and/or banner presence.
         Args:
             url (str): URL to capture
             return_html (bool): If True, also return HTML content
+            return_banner (bool): If True, also return banner presence (True/False/None)
         Returns:
-            Optional[BytesIO] or Tuple[BytesIO, str]: Screenshot as bytes if successful, None otherwise. If return_html is True, returns (BytesIO, html_str).
+            Optional[BytesIO] or Tuple[BytesIO, str] or Tuple[BytesIO, bool] or Tuple[BytesIO, str, bool]:
+                Screenshot as bytes if successful, None otherwise. If return_html and/or return_banner is True, returns tuple(s) with those values.
         """
         start_time = datetime.utcnow()
         log_ctx = {
@@ -89,10 +102,54 @@ class ScreenshotService:
             # Navigate and wait for basic content
             await page.goto(url, wait_until='domcontentloaded')
             await page.wait_for_selector('body')
+
+            # Special wait rules for Fox News
+            domain = urlparse(url).hostname.replace("www.", "") if urlparse(url).hostname else ""
+            special_wait = False
+            banner_present = None
+            if domain in WAIT_SELECTORS:
+                selectors = WAIT_SELECTORS[domain]
+                found_selector = None
+                for selector in selectors:
+                    try:
+                        await page.wait_for_selector(selector, timeout=10000, state='visible')
+                        ad_element = await page.query_selector(selector)
+                        if ad_element:
+                            content = await ad_element.inner_html()
+                            visible = await ad_element.is_visible()
+                            box = await ad_element.bounding_box() if hasattr(ad_element, 'bounding_box') else None
+                            print(f"[DEBUG] Selector '{selector}': visible={visible}, box={box}, content[:200]={content[:200]}")
+                            if content.strip():
+                                found_selector = selector
+                                logger.info(f"Waited for selector '{selector}' on {domain} and found content")
+                                break
+                    except Exception as e:
+                        print(f"[DEBUG] Exception for selector '{selector}': {e}")
+                        continue
+                if not found_selector:
+                    logger.info(f"No ad/banner selector found for {domain}, falling back to 10s sleep")
+                    await asyncio.sleep(10)
+                special_wait = True
+                # After waiting, check if banner is present
+                banner_selector = ".ad-container[class*='desktop'] .ad"
+                banner_elements = await page.query_selector_all(banner_selector)
+                print(f"[DEBUG] Found {len(banner_elements)} elements for banner_selector '{banner_selector}'")
+                banner_present = False
+                for idx, banner_element in enumerate(banner_elements):
+                    visible = await banner_element.is_visible()
+                    content = await banner_element.inner_html()
+                    box = await banner_element.bounding_box() if hasattr(banner_element, 'bounding_box') else None
+                    print(f"[DEBUG] Banner element {idx}: visible={visible}, box={box}, content[:200]={content[:200]}")
+                    if visible and content.strip():
+                        banner_present = True
+                if return_banner:
+                    print(f"[DEBUG] Fox News banner present: {banner_present}")
+                logger.info(f"Fox News banner present: {banner_present}")
+
             # Strip noisy DOM elements before screenshot
             try:
-                domain = urlparse(url).hostname.replace("www.", "") if urlparse(url).hostname else ""
-                await strip_noise_elements(page, domain)
+                domain_for_strip = urlparse(url).hostname.replace("www.", "") if urlparse(url).hostname else ""
+                await strip_noise_elements(page, domain_for_strip)
             except Exception as e:
                 logger.warning(f"DOM cleanup failed for {url}: {e}")
             # Capture screenshot
@@ -106,11 +163,18 @@ class ScreenshotService:
                 "status": "success",
                 "duration_seconds": duration,
                 "memory_usage": mem_usage,
-                "screenshot_size_bytes": len(screenshot_bytes)
+                "screenshot_size_bytes": len(screenshot_bytes),
+                "special_wait": special_wait,
+                "banner_present": banner_present
             })
             logger.info("Screenshot captured successfully", extra=log_ctx)
-            if return_html:
+            # Return values based on requested outputs
+            if return_html and return_banner:
+                return BytesIO(screenshot_bytes), html, banner_present
+            elif return_html:
                 return BytesIO(screenshot_bytes), html
+            elif return_banner:
+                return BytesIO(screenshot_bytes), banner_present
             return BytesIO(screenshot_bytes)
         except Exception as e:
             log_ctx.update({
@@ -119,7 +183,13 @@ class ScreenshotService:
                 "error_message": str(e)
             })
             logger.error("Screenshot capture failed", extra=log_ctx)
-            return None if not return_html else (None, None)
+            if return_html and return_banner:
+                return None, None, None
+            elif return_html:
+                return None, None
+            elif return_banner:
+                return None, None
+            return None
         finally:
             # Clean up context
             if context is not None:

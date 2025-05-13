@@ -128,12 +128,20 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
     # 2. Load page and capture screenshot/HTML using ScreenshotService
     logger.info("Loading page and capturing screenshot/HTML", extra={**context, "stage": "screenshot"})
     image_bytesio, html = None, None
+    banner_present = None
     try:
-        image_html_result = await screenshot.capture(snapshot['wayback_url'], return_html=True)
-        if image_html_result is None or image_html_result[0] is None or image_html_result[1] is None:
-            logger.warning("Screenshot or HTML capture failed", extra={**context, "stage": "screenshot", "status": "fail"})
-            return
-        image_bytesio, html = image_html_result
+        if source['id'] == 'foxnews':
+            image_html_result = await screenshot.capture(snapshot['wayback_url'], return_html=True, return_banner=True)
+            if image_html_result is None or image_html_result[0] is None or image_html_result[1] is None:
+                logger.warning("Screenshot or HTML capture failed", extra={**context, "stage": "screenshot", "status": "fail"})
+                return
+            image_bytesio, html, banner_present = image_html_result
+        else:
+            image_html_result = await screenshot.capture(snapshot['wayback_url'], return_html=True)
+            if image_html_result is None or image_html_result[0] is None or image_html_result[1] is None:
+                logger.warning("Screenshot or HTML capture failed", extra={**context, "stage": "screenshot", "status": "fail"})
+                return
+            image_bytesio, html = image_html_result
     except Exception as e:
         logger.error(f"ScreenshotService failed: {e}", extra={**context, "stage": "screenshot", "status": "error", "error_message": str(e)})
         return
@@ -143,7 +151,10 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
     logger.info("Cropping image", extra={**context, "stage": "crop"})
     cropper = get_cropper(source['id'])
     image = Image.open(image_bytesio)
-    cropped_img, crop_meta = cropper.crop(image)
+    if source['id'] == 'foxnews':
+        cropped_img, crop_meta = cropper.crop(image, banner_present=banner_present)
+    else:
+        cropped_img, crop_meta = cropper.crop(image)
 
     # 4. Extract headlines from HTML using BeautifulSoup-based extractor
     logger.info("Extracting headlines", extra={**context, "stage": "extract"})
