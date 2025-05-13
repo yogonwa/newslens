@@ -23,11 +23,9 @@ temp/
 node_modules/
 .cursor
 
-# Ignore all PNG images in backend/tests
-backend/tests/*.png
-backend/tests/*.jpg
-backend/tests/images/*.png
-backend/tests/images/*.jpg
+# Ignore all PNG and JPG images in backend/tests/outputs (shared test outputs)
+backend/tests/outputs/
+
 # Ignore all files in backend/tests/images
 backend/tests/images/
 backend/tests/crop_outputs/
