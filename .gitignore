@@ -53,3 +53,6 @@ test_fullsize_screenshot_*.jpg
 # Ignore all log files
 *.log
 
+# Ignore all batch failure JSON files
+batch_failures_*.json
+
