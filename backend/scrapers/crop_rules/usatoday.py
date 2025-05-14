@@ -24,12 +24,13 @@ class USATodayCropper(MultiRegionCropper):
     def __init__(self):
         super().__init__(source_key="usatoday.com")
         
-        # Original measurements
+        # Original measurements (DPR 1.5)
         self.top_skip = 0
-        self.nav_height = 157
-        self.ad_height = 575
-        self.body_start = self.top_skip + self.nav_height + self.ad_height
-        self.content_height = 1800
+        self.nav_height = 118      # 157 * 0.75
+        self.ad_height = 431      # 575 * 0.75
+        self.body_start = self.top_skip + self.nav_height + self.ad_height  # 0 + 118 + 431 = 549
+        self.content_height = 1382  # Updated from 1350 to 1382 so total height is 1500
+        self.target_width = 2250    # 3000 * 0.75
         
     def get_regions(self) -> List[CropRegion]:
         """

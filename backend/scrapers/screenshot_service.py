@@ -38,7 +38,7 @@ class ScreenshotService:
         self.viewport = {
             "width": 1920,
             "height": 2000,
-            "device_scale_factor": 2.0
+            "device_scale_factor": 1.5
         }
         self.browser_args = [
             '--disable-gpu',
@@ -93,7 +93,7 @@ class ScreenshotService:
             await self._init_browser()
             context = await self.browser.new_context(
                 viewport={"width": 1920, "height": 2000},
-                device_scale_factor=2.0
+                device_scale_factor=1.5
             )
             page = await context.new_page()
             # Configure timeouts
@@ -152,8 +152,8 @@ class ScreenshotService:
                 await strip_noise_elements(page, domain_for_strip)
             except Exception as e:
                 logger.warning(f"DOM cleanup failed for {url}: {e}")
-            # Capture screenshot
-            screenshot_bytes = await page.screenshot(full_page=True, type='jpeg', quality=95)
+            # Capture screenshot (viewport only, not full page)
+            screenshot_bytes = await page.screenshot(type='jpeg', quality=95)
             html = await page.content() if return_html else None
             # Log success with metrics
             end_time = datetime.utcnow()

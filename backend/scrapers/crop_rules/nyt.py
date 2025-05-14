@@ -13,9 +13,9 @@ class NYTimesCropper(BaseCropper):
     
     def __init__(self):
         super().__init__(source_key="nytimes.com")
-        self.crop_top = 580      # Skip header and navigation
-        self.crop_height = 2000  # Capture main content area
-        self.target_width = 3000 # Standard width for content view
+        self.crop_top = 435      # 580 * 0.75
+        self.crop_height = 1500  # 2000 * 0.75
+        self.target_width = 2250 # 3000 * 0.75
         
     def get_crop_dimensions(self, image: Image.Image) -> CropDimensions:
         """

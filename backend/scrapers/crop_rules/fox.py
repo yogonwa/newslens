@@ -8,17 +8,17 @@ class FoxNewsCropper(MultiRegionCropper):
     Modularized region parameters for header, banner, and body.
     """
     
-    # Region parameters for clarity and maintainability
-    HEADER_TOP = 75
-    HEADER_HEIGHT = 320  # 75-395
-    BANNER_TOP = 395
-    BANNER_HEIGHT = 550  # 395-945
-    BODY_TOP_BANNER_PRESENT = 945
-    BODY_HEIGHT_BANNER_PRESENT = 1680  # 945-2625 (1680 = 2000-320)
-    BODY_TOP_NO_BANNER = 75
-    BODY_HEIGHT_NO_BANNER = 2000  # 75-2075
-    FINAL_HEIGHT = 2000
-    FINAL_WIDTH = 3000
+    # Region parameters for clarity and maintainability (DPR 1.5)
+    HEADER_TOP = 56                # 75 * 0.75
+    HEADER_HEIGHT = 240            # 320 * 0.75
+    BANNER_TOP = 296               # 395 * 0.75
+    BANNER_HEIGHT = 412            # 550 * 0.75
+    BODY_TOP_BANNER_PRESENT = 708  # 945 * 0.75
+    BODY_HEIGHT_BANNER_PRESENT = 1260  # 1680 * 0.75
+    BODY_TOP_NO_BANNER = 56        # 75 * 0.75
+    BODY_HEIGHT_NO_BANNER = 1500   # 2000 * 0.75
+    FINAL_HEIGHT = 1500            # 2000 * 0.75
+    FINAL_WIDTH = 2250             # 3000 * 0.75
 
     def __init__(self):
         super().__init__(source_key="foxnews.com")

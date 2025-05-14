@@ -16,11 +16,11 @@ class CropDimensions:
     Attributes:
         top: Pixels from top to start crop
         height: Height of crop region in pixels
-        target_width: Standard width (3000px) for all sources
+        target_width: Standard width (2250px) for all sources (DPR 1.5)
     """
     top: int
     height: int
-    target_width: int = 3000  # Standard width across all sources
+    target_width: int = 2250  # Standard width across all sources (DPR 1.5)
 
     def __post_init__(self):
         """Validate dimensions"""
@@ -68,12 +68,12 @@ class CropperBase(ABC):
     Shared base functionality for all croppers
     
     This class enforces standard width and provides common utilities.
-    All news sources use a 3000px target width for consistency. Output format is now JPEG (quality=95).
+    All news sources use a 2250px target width for consistency (DPR 1.5). Output format is now JPEG (quality=95).
     """
     
     def __init__(self, source_key: str):
         self.source_key = source_key
-        self.target_width = 3000  # Standard width across all sources
+        self.target_width = 2250  # Standard width across all sources (DPR 1.5)
         self.minimum_height = 1000  # Minimum acceptable crop height
         
     def _create_metadata(self, image: Image.Image, regions: List[str], result_height: int) -> CropMetadata:

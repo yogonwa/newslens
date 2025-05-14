@@ -13,8 +13,9 @@ class WaPostCropper(BaseCropper):
     
     def __init__(self):
         super().__init__(source_key="washingtonpost.com")
-        self.crop_top = 725       # Skip header, nav, and ads
-        self.crop_height = 2000   # Height of main content area
+        self.crop_top = 544       # 725 * 0.75
+        self.crop_height = 1500   # 2000 * 0.75
+        self.target_width = 2250  # 3000 * 0.75
         
     def get_crop_dimensions(self, image: Image.Image) -> CropDimensions:
         """

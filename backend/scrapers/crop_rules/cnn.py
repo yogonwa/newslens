@@ -13,9 +13,10 @@ class CNNCropper(BaseCropper):
     
     def __init__(self):
         super().__init__(source_key="cnn.com")
-        # Dimensions calibrated for CNN's layout
-        self.crop_top = 552      # Skip header and navigation
-        self.crop_height = 2000  # Increased from 1080 to capture more content
+        # Dimensions calibrated for CNN's layout (DPR 1.5)
+        self.crop_top = 414      # 552 * 0.75
+        self.crop_height = 1500  # 2000 * 0.75
+        self.target_width = 2250 # 3000 * 0.75
         
     def get_crop_dimensions(self, image: Image.Image) -> CropDimensions:
         """
