@@ -59,6 +59,8 @@ CLEANUP_RULES = {
 }
 ```
 
+**Status:** _Check that this file exists and matches the above selectors. Update as needed._
+
 ---
 
 ### 2. `strip_utils.py`
@@ -84,11 +86,18 @@ async def strip_noise_elements(page, domain: str):
         """)
 ```
 
+**Status:** _Check that this file exists and is imported/used as shown below. Update selectors if needed._
+
 ---
 
 ### 3. Update `ScreenshotService` in `screenshot_service.py`
 
-Before the screenshot is taken, resolve the domain and run the DOM stripper:
+**Status: _Complete_**
+
+The DOM cleanup logic is already implemented in `backend/scrapers/screenshot_service.py`:
+- `strip_noise_elements` is imported and called after navigation and before screenshot capture.
+- The domain is resolved and passed to the utility.
+- Errors are logged but do not halt execution.
 
 ```python
 from urllib.parse import urlparse
@@ -114,3 +123,11 @@ await strip_noise_elements(page, domain)
 * Visual inspection confirms all 5 sources (CNN, FoxNews, NYTimes, USAToday, Wapo) are stripped cleanly
 * Output image is \~3000x2000 px above-the-fold with no banners or nav bars
 * Cropping logic no longer needs to hardcode top offsets
+
+---
+
+## 🟢 Implementation Status Summary
+
+- **ScreenshotService integration:** _Complete_ (see above)
+- **strip_utils.py and cleanup_rules.py:** _Verify that these files exist and that the selectors/rules are up to date and match the plan. Update as needed._
+- **No further changes needed in screenshot_service.py for DOM cleanup._
