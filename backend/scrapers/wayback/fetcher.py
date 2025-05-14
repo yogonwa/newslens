@@ -10,7 +10,7 @@ import logging
 import asyncio
 import requests
 import time
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type, before_sleep_log
 
 # Configure logging
 logging.basicConfig(
@@ -18,6 +18,7 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+retry_logger = logging.getLogger("wayback.retry")
 
 class WaybackFetcher:
     """CDX API client for fetching Wayback Machine snapshots"""
@@ -37,7 +38,13 @@ class WaybackFetcher:
             **kwargs
         }
         
-    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=4, max=10))
+    @retry(
+        stop=stop_after_attempt(5),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        retry=retry_if_exception_type((requests.RequestException, ConnectionError)),
+        before_sleep=before_sleep_log(retry_logger, logging.WARNING),
+        reraise=True
+    )
     async def query_wayback_cdx(self, url: str, target_dt: datetime) -> Optional[Dict]:
         """Query Wayback CDX API for closest snapshot"""
         start_time = time.time()
@@ -146,7 +153,13 @@ class WaybackFetcher:
             logger.error("Failed to fetch snapshot", extra=log_ctx)
             return None 
 
-    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=4, max=10))
+    @retry(
+        stop=stop_after_attempt(5),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        retry=retry_if_exception_type((requests.RequestException, ConnectionError)),
+        before_sleep=before_sleep_log(retry_logger, logging.WARNING),
+        reraise=True
+    )
     async def fetch_snapshots_for_day(self, url: str, date: datetime) -> Optional[list]:
         """
         Fetch all Wayback snapshots for a given URL and day (raw CDX API data).

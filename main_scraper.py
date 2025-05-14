@@ -27,6 +27,8 @@ from pathlib import Path
 from backend.db.connection import db_connection
 from backend.shared.utils.timezone import et_to_utc
 from backend.shared.utils.wayback_assignment import assign_unique_snapshots
+import json
+from backend.shared.utils.batch import process_batch
 
 load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 get_config()
@@ -52,62 +54,33 @@ def main(start_date, end_date, times, dry_run, verbose):
 
 async def run_pipeline(start_date, end_date, times, dry_run, verbose):
     """
-    Main async pipeline runner. Iterates over all sources, dates, and timeslots.
+    Main async pipeline runner. Iterates over all sources, dates, and timeslots using batch processing.
     Handles orchestration, error logging, and resource cleanup.
     """
     times = times or DEFAULT_CAPTURE_TIMES
     end_date = end_date or start_date
-    summary = {"total": 0, "success": 0, "fail": 0, "failures": []}
-
-    # Initialize all required services
     wayback = WaybackFetcher()
     screenshot = ScreenshotService()
     s3 = S3Service() if not dry_run else None
     db = db_ops if not dry_run else None
-
     try:
         current = start_date
         while current <= end_date:
-            for source in SOURCES:
-                # Prepare all slot datetimes for the day in ET, then convert to UTC
-                slot_dts_et = [datetime.combine(current.date(), datetime.strptime(t, "%H:%M").time()) for t in times]
-                slot_dts_utc = [et_to_utc(dt) for dt in slot_dts_et]
-                # Fetch all snapshots for the day (Wayback expects UTC date)
-                snapshot_data = await wayback.fetch_snapshots_for_day(source["url"], current)
-                if not snapshot_data:
-                    logger.warning(f"No snapshots found for {source['name']} on {current.date()}")
-                    continue
-                # Assign unique snapshots to each slot (all in UTC)
-                assignments = assign_unique_snapshots(slot_dts_utc, snapshot_data)
-                failures = []
-                for slot_dt_et, slot_dt_utc in zip(slot_dts_et, slot_dts_utc):
-                    slot_key = slot_dt_utc.strftime("%H:%M")  # Use UTC key for both assignment and lookup
-                    summary["total"] += 1
-                    context = {
-                        "source": source['id'],
-                        "display_timestamp": str(slot_dt_et),
-                    }
-                    result = assignments.get(slot_key)
-                    if not result:
-                        logger.warning(f"No usable snapshot for {source['name']} at {slot_key}", extra={**context, "stage": "fetch", "status": "not_found"})
-                        summary["fail"] += 1
-                        summary.setdefault("failures", []).append({"source": source['id'], "display_timestamp": str(slot_dt_et), "error": "No usable snapshot"})
-                        continue
-                    wayback_ts, wayback_url = result
-                    logger.info(f"Starting pipeline for {source['name']} at {slot_dt_et}", extra={**context, "stage": "start"})
-                    try:
-                        await process_snapshot_with_metadata(source, slot_dt_et, wayback_url, wayback_ts, screenshot, s3, db, dry_run, verbose)
-                        summary["success"] += 1
-                        logger.info(f"Completed pipeline for {source['name']} at {slot_dt_et}", extra={**context, "stage": "end", "status": "success"})
-                    except Exception as e:
-                        summary["fail"] += 1
-                        summary.setdefault("failures", []).append({"source": source['id'], "display_timestamp": str(slot_dt_et), "error": str(e)})
-                        logger.error(f"Pipeline failed for {source['name']} at {slot_dt_et}: {e}", extra={**context, "stage": "end", "status": "error", "error_message": str(e)})
+            slot_dts_et = [datetime.combine(current.date(), datetime.strptime(t, "%H:%M").time()) for t in times]
+            summary = await process_batch(
+                SOURCES, slot_dts_et, times, wayback, screenshot, s3, db, dry_run, verbose, process_snapshot_with_metadata, concurrency=5
+            )
+            logger.info(f"Batch summary for {current.date()}: {summary}")
+            # Auto-export failures to JSON file
+            failures_path = f"batch_failures_{current.date()}.json"
+            try:
+                with open(failures_path, "w") as f:
+                    json.dump(summary["failures"], f, indent=2)
+                logger.info(f"Exported batch failures to {failures_path}")
+            except Exception as e:
+                logger.error(f"Failed to export batch failures: {e}")
             current += timedelta(days=1)
-        # Log batch summary after all runs
-        logger.info("Pipeline run summary: {}", summary, extra={"stage": "summary"})
     finally:
-        # Resource cleanup (always runs, even on error)
         try:
             await screenshot.cleanup()
             logger.info("ScreenshotService resources cleaned up.")
