@@ -145,3 +145,38 @@ class WaybackFetcher:
             })
             logger.error("Failed to fetch snapshot", extra=log_ctx)
             return None 
+
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=4, max=10))
+    async def fetch_snapshots_for_day(self, url: str, date: datetime) -> Optional[list]:
+        """
+        Fetch all Wayback snapshots for a given URL and day (raw CDX API data).
+        Args:
+            url (str): The URL to fetch snapshots for
+            date (datetime): The day to fetch (date part only)
+        Returns:
+            List of CDX API rows (header + data) or None if not available
+        """
+        params = {
+            "url": url,
+            "from": date.strftime("%Y%m%d"),
+            "to": date.strftime("%Y%m%d"),
+            "output": "json"
+        }
+        headers = {"User-Agent": self.user_agent}
+        try:
+            resp = await asyncio.to_thread(
+                requests.get,
+                self.cdx_url,
+                params=params,
+                headers=headers,
+                timeout=60
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            if len(data) <= 1:
+                logger.warning(f"No snapshots found for {url} on {date.strftime('%Y-%m-%d')}")
+                return None
+            return data
+        except Exception as e:
+            logger.error(f"Failed to fetch snapshots for day: {e}")
+            return None 

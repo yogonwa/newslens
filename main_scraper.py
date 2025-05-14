@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 from pathlib import Path
 from backend.db.connection import db_connection
 from backend.shared.utils.timezone import et_to_utc
+from backend.shared.utils.wayback_assignment import assign_unique_snapshots
 
 load_dotenv(dotenv_path=Path(__file__).parent / ".env")
 get_config()
@@ -68,28 +69,40 @@ async def run_pipeline(start_date, end_date, times, dry_run, verbose):
         current = start_date
         while current <= end_date:
             for source in SOURCES:
-                for time_str in times:
-                    # Compute the target datetime for this slot in US/Eastern
-                    naive_dt = datetime.combine(current.date(), datetime.strptime(time_str, "%H:%M").time())
-                    # Use utility for ET→UTC conversion
-                    target_dt_utc = et_to_utc(naive_dt)
-                    # Use naive_dt (ET) for display_timestamp, target_dt_utc (UTC) for Wayback
+                # Prepare all slot datetimes for the day in ET, then convert to UTC
+                slot_dts_et = [datetime.combine(current.date(), datetime.strptime(t, "%H:%M").time()) for t in times]
+                slot_dts_utc = [et_to_utc(dt) for dt in slot_dts_et]
+                # Fetch all snapshots for the day (Wayback expects UTC date)
+                snapshot_data = await wayback.fetch_snapshots_for_day(source["url"], current)
+                if not snapshot_data:
+                    logger.warning(f"No snapshots found for {source['name']} on {current.date()}")
+                    continue
+                # Assign unique snapshots to each slot (all in UTC)
+                assignments = assign_unique_snapshots(slot_dts_utc, snapshot_data)
+                failures = []
+                for slot_dt_et, slot_dt_utc in zip(slot_dts_et, slot_dts_utc):
+                    slot_key = slot_dt_utc.strftime("%H:%M")  # Use UTC key for both assignment and lookup
                     summary["total"] += 1
                     context = {
                         "source": source['id'],
-                        "display_timestamp": str(naive_dt),
+                        "display_timestamp": str(slot_dt_et),
                     }
-                    logger.info(f"Starting pipeline for {source['name']} at {naive_dt}", extra={**context, "stage": "start"})
-                    try:
-                        # Pass both display and UTC time to process_snapshot
-                        await process_snapshot(source, naive_dt, target_dt_utc, wayback, screenshot, s3, db, dry_run, verbose)
-                        summary["success"] += 1
-                        logger.info(f"Completed pipeline for {source['name']} at {naive_dt}", extra={**context, "stage": "end", "status": "success"})
-                    except Exception as e:
-                        # Log and count failures
+                    result = assignments.get(slot_key)
+                    if not result:
+                        logger.warning(f"No usable snapshot for {source['name']} at {slot_key}", extra={**context, "stage": "fetch", "status": "not_found"})
                         summary["fail"] += 1
-                        summary["failures"].append({"source": source['id'], "display_timestamp": str(naive_dt), "error": str(e)})
-                        logger.error(f"Pipeline failed for {source['name']} at {naive_dt}: {e}", extra={**context, "stage": "end", "status": "error", "error_message": str(e)})
+                        summary.setdefault("failures", []).append({"source": source['id'], "display_timestamp": str(slot_dt_et), "error": "No usable snapshot"})
+                        continue
+                    wayback_ts, wayback_url = result
+                    logger.info(f"Starting pipeline for {source['name']} at {slot_dt_et}", extra={**context, "stage": "start"})
+                    try:
+                        await process_snapshot_with_metadata(source, slot_dt_et, wayback_url, wayback_ts, screenshot, s3, db, dry_run, verbose)
+                        summary["success"] += 1
+                        logger.info(f"Completed pipeline for {source['name']} at {slot_dt_et}", extra={**context, "stage": "end", "status": "success"})
+                    except Exception as e:
+                        summary["fail"] += 1
+                        summary.setdefault("failures", []).append({"source": source['id'], "display_timestamp": str(slot_dt_et), "error": str(e)})
+                        logger.error(f"Pipeline failed for {source['name']} at {slot_dt_et}: {e}", extra={**context, "stage": "end", "status": "error", "error_message": str(e)})
             current += timedelta(days=1)
         # Log batch summary after all runs
         logger.info("Pipeline run summary: {}", summary, extra={"stage": "summary"})
@@ -106,38 +119,24 @@ async def run_pipeline(start_date, end_date, times, dry_run, verbose):
         except Exception as e:
             logger.error(f"Error during MongoDB connection cleanup: {e}")
 
-async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screenshot, s3, db, dry_run, verbose):
+async def process_snapshot_with_metadata(source, display_dt_et, wayback_url, wayback_ts, screenshot, s3, db, dry_run, verbose):
     """
-    Runs the full pipeline for a single source and time slot:
-    1. Fetch Wayback snapshot
-    2. Capture screenshot and HTML
-    3. Crop image
-    4. Extract headlines
-    5. Upload to S3
-    6. Save to MongoDB
-    Logs each stage and handles errors gracefully.
+    Runs the full pipeline for a single source and time slot, given explicit Wayback URL and timestamp.
     """
     context = {"source": source['id'], "display_timestamp": str(display_dt_et)}
-    # 1. Fetch Wayback snapshot (use UTC time)
-    logger.info("Fetching Wayback snapshot", extra={**context, "stage": "fetch"})
-    snapshot = await wayback.fetch_snapshot(source['url'], target_dt_utc)
-    if not snapshot:
-        logger.warning("No snapshot found", extra={**context, "stage": "fetch", "status": "not_found"})
-        return
-
-    # 2. Load page and capture screenshot/HTML using ScreenshotService
+    # 1. Load page and capture screenshot/HTML using ScreenshotService
     logger.info("Loading page and capturing screenshot/HTML", extra={**context, "stage": "screenshot"})
     image_bytesio, html = None, None
     banner_present = None
     try:
         if source['id'] == 'foxnews':
-            image_html_result = await screenshot.capture(snapshot['wayback_url'], return_html=True, return_banner=True)
+            image_html_result = await screenshot.capture(wayback_url, return_html=True, return_banner=True)
             if image_html_result is None or image_html_result[0] is None or image_html_result[1] is None:
                 logger.warning("Screenshot or HTML capture failed", extra={**context, "stage": "screenshot", "status": "fail"})
                 return
             image_bytesio, html, banner_present = image_html_result
         else:
-            image_html_result = await screenshot.capture(snapshot['wayback_url'], return_html=True)
+            image_html_result = await screenshot.capture(wayback_url, return_html=True)
             if image_html_result is None or image_html_result[0] is None or image_html_result[1] is None:
                 logger.warning("Screenshot or HTML capture failed", extra={**context, "stage": "screenshot", "status": "fail"})
                 return
@@ -147,7 +146,7 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
         return
     image_bytesio.seek(0)
 
-    # 3. Crop image using modular factory
+    # 2. Crop image using modular factory
     logger.info("Cropping image", extra={**context, "stage": "crop"})
     cropper = get_cropper(source['id'])
     image = Image.open(image_bytesio)
@@ -156,7 +155,7 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
     else:
         cropped_img, crop_meta = cropper.crop(image)
 
-    # 4. Extract headlines from HTML using BeautifulSoup-based extractor
+    # 3. Extract headlines from HTML using BeautifulSoup-based extractor
     logger.info("Extracting headlines", extra={**context, "stage": "extract"})
     extractor = get_extractor(source['id'])
     headlines = []
@@ -172,7 +171,7 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
     except Exception as e:
         logger.error(f"Headline extraction failed: {e}", extra={**context, "stage": "extract", "status": "error", "error_message": str(e)})
 
-    # 5. Upload cropped image to S3 (sync)
+    # 4. Upload cropped image to S3 (sync)
     logger.info("Uploading cropped image to S3", extra={**context, "stage": "upload"})
     s3_url = None
     if not dry_run and s3:
@@ -185,7 +184,7 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
         except Exception as e:
             logger.error(f"S3 upload failed: {e}", extra={**context, "stage": "upload", "status": "error", "error_message": str(e)})
 
-    # 6. Save snapshot document to MongoDB (sync)
+    # 5. Save snapshot document to MongoDB (sync)
     logger.info("Saving snapshot to MongoDB", extra={**context, "stage": "save"})
     if not dry_run and db:
         try:
@@ -205,12 +204,12 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
                 format="jpeg",
                 size=output_bytes.getbuffer().nbytes if not dry_run and s3 else 0,
                 dimensions={"width": cropped_img.width, "height": cropped_img.height},
-                wayback_url=snapshot['wayback_url']
+                wayback_url=wayback_url
             )
             # Build DocumentHeadlineMetadata object
             metadata_obj = DocumentHeadlineMetadata(
                 page_title=source.get("name", ""),
-                url=snapshot['wayback_url'],
+                url=wayback_url,
                 user_agent="NewsLensBot/0.1",  # Or pull from config
                 time_difference=0,  # Could be calculated if needed
                 confidence="high",  # Placeholder
@@ -220,7 +219,7 @@ async def process_snapshot(source, display_dt_et, target_dt_utc, wayback, screen
             doc = HeadlineDocument(
                 short_id=source['short_id'],
                 display_timestamp=display_dt_et,
-                actual_timestamp=snapshot['timestamp'],
+                actual_timestamp=datetime.strptime(wayback_ts, "%Y%m%d%H%M%S"),
                 headlines=headline_objs,
                 screenshot=screenshot_obj,
                 metadata=metadata_obj
