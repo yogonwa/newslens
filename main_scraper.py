@@ -30,7 +30,7 @@ from backend.shared.utils.wayback_assignment import assign_unique_snapshots
 import json
 from backend.shared.utils.batch import process_batch
 
-load_dotenv(dotenv_path=Path(__file__).parent / ".env")
+load_dotenv()
 get_config()
 
 @click.command()

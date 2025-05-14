@@ -26,11 +26,8 @@ class BaseConfig:
     }
     
     def __init__(self):
-        # Load environment variables
-        # env_file = Path('.env')
-        # if env_file.exists():
-        #     load_dotenv(env_file)
-            
+        # Always load .env when config is instantiated
+        load_dotenv()
         # Validate required variables
         self._validate_env()
         
