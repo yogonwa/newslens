@@ -9,7 +9,7 @@ This directory contains unit, integration, and end-to-end tests for the backend 
   - `test_headline_extractors.py`: Headline extraction logic
   - `test_fetcher.py`: Wayback fetcher unit test
 - `integration/`: Integration tests (real images, real Playwright, DB, S3, etc.)
-  - `test_crop_rules_integration.py`: Cropper logic and visual output integration test (uses real images, outputs cropped images for inspection)
+  - `test_crop_rules_integration.py`: Cropper logic and visual output integration test (uses real static images, outputs cropped images for inspection)
   - `test_screenshot_capture_integration.py`: Integration test for real Playwright screenshot capture (saves full-page screenshots from real URLs)
   - `test_fetcher_integration.py`: Wayback fetcher integration test
   - `test_mongodb_crud.py`: MongoDB CRUD and schema validation

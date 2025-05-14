@@ -104,6 +104,9 @@ async def test_e2e_pipeline(params):
     output_bytes = BytesIO()
     cropped.save(output_bytes, format="JPEG", quality=95)
     output_bytes.seek(0)
+    # Assert cropped image is 2250x1500
+    assert cropped.width == 2250
+    assert cropped.height == 1500
 
     # 3. Upload to S3
     s3.upload_bytes(output_bytes.getvalue(), s3_key, content_type="image/jpeg")

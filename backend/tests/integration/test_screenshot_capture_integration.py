@@ -6,11 +6,11 @@ import os
 
 # List of sources and their Wayback URLs
 SOURCES = [
-    # ("cnn", "https://web.archive.org/web/20250205174455/https://www.cnn.com/"),
+    ("cnn", "https://web.archive.org/web/20250418055843/https://edition.cnn.com/"),
     ("foxnews", "https://web.archive.org/web/20250418105039/https://www.foxnews.com/"),
-    # ("nytimes", "https://web.archive.org/web/20250205031942/https://www.nytimes.com/"),
-    # ("washingtonpost", "https://web.archive.org/web/20250205185501/https://www.washingtonpost.com/"),
-    # ("usatoday", "https://web.archive.org/web/20250205211503/https://www.usatoday.com/")
+    ("nytimes", "https://web.archive.org/web/20250205031942/https://www.nytimes.com/"),
+    ("washingtonpost", "https://web.archive.org/web/20250205185501/https://www.washingtonpost.com/"),
+    ("usatoday", "https://web.archive.org/web/20250205211503/https://www.usatoday.com/")
 ]
 
 # Shared output directory

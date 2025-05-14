@@ -7,6 +7,10 @@ from PIL import Image
 import os
 import asyncio
 
+#Full E2E pipeline test—captures screenshot from URL, applies cropper, 
+# saves both uncropped and cropped images (no DB/S3 interaction). 
+
+
 # Parameterized test data for each source
 E2E_SOURCES = [
     {
@@ -69,8 +73,8 @@ async def test_screenshot_crop_pipeline(params):
         cropped, crop_metadata = cropper.crop(image)
     # Save cropped image
     cropped.save(cropped_path, format="JPEG", quality=95)
+    # Assert cropped image is 2250x1500
+    assert cropped.width == 2250
+    assert cropped.height == 1500
     assert os.path.exists(cropped_path), f"Cropped image not saved for {source}"
-    # Assert output dimensions for foxnews
-    if source == "foxnews":
-        assert cropped.size == (3000, 2000), f"FoxNews cropped image is not 3000x2000, got {cropped.size}"
     await service.cleanup() 
