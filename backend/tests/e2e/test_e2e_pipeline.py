@@ -4,13 +4,15 @@ from backend.services.s3_service import S3Service
 from backend.db.operations import db_ops
 from backend.db.models import HeadlineDocument, Headline, Screenshot, DocumentHeadlineMetadata
 from backend.scrapers.extractors.headline_extractors import get_extractor
-from datetime import datetime
+from datetime import datetime, timedelta
 from bson import ObjectId
 from io import BytesIO
 from bs4 import BeautifulSoup
 import asyncio
 import re
 from backend.scrapers.crop_rules import get_cropper
+from backend.shared.utils.wayback_assignment import assign_unique_snapshots
+from backend.scrapers.wayback.fetcher import WaybackFetcher
 
 # Parameterized test data for each source
 E2E_SOURCES = [
@@ -171,4 +173,23 @@ async def test_e2e_pipeline(params):
 def test_print_uploaded_s3_keys():
     print("\nUploaded S3 keys for visual inspection:")
     for key in uploaded_s3_keys:
-        print(key) 
+        print(key)
+
+def make_slot_datetimes(date, times):
+    return [datetime.combine(date.date(), datetime.strptime(t, "%H:%M").time()) for t in times]
+
+@pytest.mark.asyncio
+async def test_assign_unique_snapshots_e2e():
+    fetcher = WaybackFetcher()
+    test_url = "https://www.cnn.com"
+    test_date = datetime(2025, 4, 18)
+    times = ["06:00", "09:00", "12:00", "15:00", "18:00"]
+    slots = make_slot_datetimes(test_date, times)
+    cdx = await fetcher.fetch_snapshots_for_day(test_url, test_date)
+    assert cdx is not None and len(cdx) > 1
+    assignments = assign_unique_snapshots(slots, cdx, window_minutes=30)
+    assigned_ts = [v[0] for v in assignments.values() if v]
+    # All assigned timestamps should be unique
+    assert len(set(assigned_ts)) == len(assigned_ts)
+    # At least one slot should be assigned (unless no snapshots in window)
+    assert len(assigned_ts) > 0 

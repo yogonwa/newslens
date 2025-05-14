@@ -95,3 +95,9 @@ Pytest will recursively discover tests in all subfolders by default.
 
 ## Outputs
 - Screenshot/cropper integration tests save files as `outputs/uncropped_{source}.jpg` and `outputs/cropped_{source}.jpg` (full pipeline), or `crop_outputs/{cropper}_{image}.jpg` (cropper integration).
+
+## Integration Tests
+- **Integration tests** verify that the fetcher and deduplication logic assign unique Wayback snapshots to each time slot for a given day/source.
+
+## E2E Tests
+- **E2E tests** ensure the full pipeline (fetch, deduplicate, crop, upload) produces unique images per slot and that no two slots use the same snapshot.
