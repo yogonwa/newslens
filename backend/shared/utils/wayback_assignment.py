@@ -4,7 +4,7 @@ from typing import List, Tuple, Dict, Optional
 def assign_unique_snapshots(
     target_slots: List[datetime],
     snapshots: List[list],  # Now expects list of lists (header + data rows)
-    window_minutes: int = 15
+    window_minutes: int = 45
 ) -> Dict[str, Optional[Tuple[str, str]]]:
     """
     Assign each time slot a unique closest snapshot from a list of Wayback snapshots.

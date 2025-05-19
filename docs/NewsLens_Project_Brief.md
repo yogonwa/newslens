@@ -11,7 +11,7 @@ Build a tool that automatically captures and archives homepage snapshots and hea
 
 ## MVP Scope (Updated)
 - **5x5 grid**: 5 major news sources × 5 fixed time slots per day (6am, 9am, 12pm, 3pm, 6pm)
-  - Grid is day-based: each row is a source, each column is a time slot for that day
+  - Grid is day-based: each row is a time slot for the day, each column is a news source (eg: CNN/ FoxNews)
   - All 5x5 cells for a single day (2025-04-18) are now populated with real S3 images and headlines
 - **Above-fold screenshots**: Captured from Wayback Machine, with plan to crop top whitespace/banners for better UX (crop values may vary by source)
 - **Backend/Frontend integration**: Real S3 images and metadata served via API and displayed in React grid
