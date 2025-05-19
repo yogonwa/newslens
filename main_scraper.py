@@ -29,6 +29,7 @@ from backend.shared.utils.timezone import et_to_utc
 from backend.shared.utils.wayback_assignment import assign_unique_snapshots
 import json
 from backend.shared.utils.batch import process_batch
+from backend.status import status_db
 
 load_dotenv()
 get_config()
@@ -97,6 +98,11 @@ async def process_snapshot_with_metadata(source, display_dt_et, wayback_url, way
     Runs the full pipeline for a single source and time slot, given explicit Wayback URL and timestamp.
     """
     context = {"source": source['id'], "display_timestamp": str(display_dt_et)}
+    slot_dt_utc = et_to_utc(display_dt_et)
+    attempt_type = "initial"
+    status = "success"
+    failed_stage = None
+    error_message = None
     # 1. Load page and capture screenshot/HTML using ScreenshotService
     logger.info("Loading page and capturing screenshot/HTML", extra={**context, "stage": "screenshot"})
     image_bytesio, html = None, None
@@ -106,16 +112,25 @@ async def process_snapshot_with_metadata(source, display_dt_et, wayback_url, way
             image_html_result = await screenshot.capture(wayback_url, return_html=True, return_banner=True)
             if image_html_result is None or image_html_result[0] is None or image_html_result[1] is None:
                 logger.warning("Screenshot or HTML capture failed", extra={**context, "stage": "screenshot", "status": "fail"})
+                status = "failed"
+                failed_stage = "screenshot"
+                error_message = "Screenshot or HTML capture failed"
                 return
             image_bytesio, html, banner_present = image_html_result
         else:
             image_html_result = await screenshot.capture(wayback_url, return_html=True)
             if image_html_result is None or image_html_result[0] is None or image_html_result[1] is None:
                 logger.warning("Screenshot or HTML capture failed", extra={**context, "stage": "screenshot", "status": "fail"})
+                status = "failed"
+                failed_stage = "screenshot"
+                error_message = "Screenshot or HTML capture failed"
                 return
             image_bytesio, html = image_html_result
     except Exception as e:
         logger.error(f"ScreenshotService failed: {e}", extra={**context, "stage": "screenshot", "status": "error", "error_message": str(e)})
+        status = "failed"
+        failed_stage = "screenshot"
+        error_message = str(e)
         return
     image_bytesio.seek(0)
 
@@ -123,10 +138,28 @@ async def process_snapshot_with_metadata(source, display_dt_et, wayback_url, way
     logger.info("Cropping image", extra={**context, "stage": "crop"})
     cropper = get_cropper(source['id'])
     image = Image.open(image_bytesio)
-    if source['id'] == 'foxnews':
-        cropped_img, crop_meta = cropper.crop(image, banner_present=banner_present)
-    else:
-        cropped_img, crop_meta = cropper.crop(image)
+    try:
+        if source['id'] == 'foxnews':
+            cropped_img, crop_meta = cropper.crop(image, banner_present=banner_present)
+        else:
+            cropped_img, crop_meta = cropper.crop(image)
+    except Exception as e:
+        logger.error(f"Cropping failed: {e}", extra={**context, "stage": "crop", "status": "error", "error_message": str(e)})
+        status = "failed"
+        failed_stage = "crop"
+        error_message = str(e)
+        if not dry_run:
+            status_db.record_status(
+                date=slot_dt_utc.date().isoformat(),
+                slot=slot_dt_utc.strftime('%H:%M'),
+                source=source['id'],
+                status=status,
+                last_attempt_time=datetime.utcnow().isoformat(),
+                actual_capture_time=wayback_ts,
+                error_message=error_message,
+                last_failed_stage=failed_stage
+            )
+        return
 
     # 3. Extract headlines from HTML using BeautifulSoup-based extractor
     logger.info("Extracting headlines", extra={**context, "stage": "extract"})
@@ -143,6 +176,21 @@ async def process_snapshot_with_metadata(source, display_dt_et, wayback_url, way
             logger.warning("No extractor found", extra={**context, "stage": "extract", "status": "no_extractor"})
     except Exception as e:
         logger.error(f"Headline extraction failed: {e}", extra={**context, "stage": "extract", "status": "error", "error_message": str(e)})
+        status = "failed"
+        failed_stage = "extract"
+        error_message = str(e)
+        if not dry_run:
+            status_db.record_status(
+                date=slot_dt_utc.date().isoformat(),
+                slot=slot_dt_utc.strftime('%H:%M'),
+                source=source['id'],
+                status=status,
+                last_attempt_time=datetime.utcnow().isoformat(),
+                actual_capture_time=wayback_ts,
+                error_message=error_message,
+                last_failed_stage=failed_stage
+            )
+        return
 
     # 4. Upload cropped image to S3 (sync)
     logger.info("Uploading cropped image to S3", extra={**context, "stage": "upload"})
@@ -156,6 +204,20 @@ async def process_snapshot_with_metadata(source, display_dt_et, wayback_url, way
             logger.info("Image uploaded to S3", extra={**context, "stage": "upload", "status": "success", "s3_url": s3_url})
         except Exception as e:
             logger.error(f"S3 upload failed: {e}", extra={**context, "stage": "upload", "status": "error", "error_message": str(e)})
+            status = "failed"
+            failed_stage = "upload"
+            error_message = str(e)
+            status_db.record_status(
+                date=slot_dt_utc.date().isoformat(),
+                slot=slot_dt_utc.strftime('%H:%M'),
+                source=source['id'],
+                status=status,
+                last_attempt_time=datetime.utcnow().isoformat(),
+                actual_capture_time=wayback_ts,
+                error_message=error_message,
+                last_failed_stage=failed_stage
+            )
+            return
 
     # 5. Save snapshot document to MongoDB (sync)
     logger.info("Saving snapshot to MongoDB", extra={**context, "stage": "save"})
@@ -201,8 +263,33 @@ async def process_snapshot_with_metadata(source, display_dt_et, wayback_url, way
             logger.info("Snapshot saved to MongoDB", extra={**context, "stage": "save", "status": "success"})
         except Exception as e:
             logger.error(f"MongoDB save failed: {e}", extra={**context, "stage": "save", "status": "error", "error_message": str(e)})
+            status = "failed"
+            failed_stage = "save"
+            error_message = str(e)
+            status_db.record_status(
+                date=slot_dt_utc.date().isoformat(),
+                slot=slot_dt_utc.strftime('%H:%M'),
+                source=source['id'],
+                status=status,
+                last_attempt_time=datetime.utcnow().isoformat(),
+                actual_capture_time=wayback_ts,
+                error_message=error_message,
+                last_failed_stage=failed_stage
+            )
+            return
 
     print(f"[OK] {source['name']} {display_dt_et} processed.")
+    if not dry_run:
+        status_db.record_status(
+            date=slot_dt_utc.date().isoformat(),
+            slot=slot_dt_utc.strftime('%H:%M'),
+            source=source['id'],
+            status=status,
+            last_attempt_time=datetime.utcnow().isoformat(),
+            actual_capture_time=wayback_ts,
+            error_message=error_message,
+            last_failed_stage=failed_stage
+        )
 
 if __name__ == "__main__":
     main() 

@@ -15,6 +15,7 @@ venv/
 screenshots/
 downloaded_screenshots/
 wayback_snapshots_*.json
+failures_batch_*.json
 temp/
 
 # IDE
@@ -55,4 +56,7 @@ test_fullsize_screenshot_*.jpg
 
 # Ignore all batch failure JSON files
 batch_failures_*.json
+
+# Add /data/ to ensure the data directory and its contents (including the SQLite DB) are not tracked by git
+/data/
 
